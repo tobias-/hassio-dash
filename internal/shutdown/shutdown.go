@@ -1,5 +1,5 @@
-// Package main provides the Hassio Dash CLI.
-package main
+// Package shutdown handles command cancellation on process signals.
+package shutdown
 
 import (
 	"context"
@@ -8,11 +8,9 @@ import (
 	"syscall"
 )
 
-func main() {
-	os.Exit(start())
-}
-
-func start() int {
+// Run cancels the command on SIGINT or SIGTERM and returns its exit code
+// after cleanup, overriding it with 130 or 143 when interrupted.
+func Run(run func(context.Context) int) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	signals := make(chan os.Signal, 1)
@@ -31,7 +29,7 @@ func start() int {
 		case <-ctx.Done():
 		}
 	}()
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Exit)
+	code := run(ctx)
 	select {
 	case status := <-interrupted:
 		return status

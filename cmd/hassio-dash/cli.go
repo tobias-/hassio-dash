@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/miekg/king"
 	"github.com/rs/zerolog"
 	"github.com/tobias-/hassio-dash/internal/logging"
+	"github.com/tobias-/hassio-dash/internal/tracing"
 )
 
 const appName = "hassio-dash"
@@ -22,7 +24,7 @@ var (
 type cli struct {
 	TraceExporter string           `default:"none" env:"OTEL_TRACES_EXPORTER" enum:"none,console,zipkin,otlp" help:"Trace exporter (none, console, zipkin or otlp)."`
 	Zipkin        bool             `help:"Shortcut for --trace-exporter=zipkin."`
-	ZipkinURL     string           `name:"zipkin-url" env:"ZIPKIN_OTLP_ENDPOINT" default:"http://localhost:9411/v1/traces" help:"Zipkin OTLP/HTTP trace URL."`
+	OTLPURL       string           `name:"otlp-url" help:"OTLP/HTTP trace URL. Leave empty for exporter defaults."`
 	Version       kong.VersionFlag `help:"Show the version and Git revision."`
 	Quiet         int              `short:"q" type:"counter" help:"Reduce log verbosity; repeatable."`
 	Verbose       int              `short:"v" type:"counter" help:"Increase log verbosity; repeatable."`
@@ -102,11 +104,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, exit func
 	if err != nil {
 		return fail(1, err)
 	}
-	err = opts.execute(ctx, parsed.Selected().Name, opened.Logger, stderr)
+	command := parsed.Selected().Name
+	tracer := tracing.Config{AppName: appName, Version: version, Exporter: opts.TraceExporter, OTLPURL: opts.OTLPURL}
+	err = tracer.Run(ctx, command, opened.Logger, stderr, func(ctx context.Context, log zerolog.Logger) error {
+		return opts.dispatch(ctx, command, log)
+	})
 	if opened.Closer != nil {
 		if closeErr := opened.Closer.Close(); closeErr != nil {
 			return fail(1, closeErr)
 		}
+	}
+	if errors.Is(err, tracing.ErrInvalidURL) {
+		return fail(2, err)
 	}
 	if err != nil {
 		return fail(1, err)
