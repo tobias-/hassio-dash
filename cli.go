@@ -6,13 +6,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/SourceForgery/template-golang/internal/logging"
 	"github.com/alecthomas/kong"
 	"github.com/miekg/king"
 	"github.com/rs/zerolog"
+	"github.com/tobias-/hassio-dash/internal/logging"
 )
 
-const appName = "template-golang"
+const appName = "hassio-dash"
 
 var (
 	version  = "dev"
@@ -30,6 +30,7 @@ type cli struct {
 	LogFormat     string           `default:"console" enum:"console,json" help:"Log format (console or json)."`
 	LogColor      string           `default:"auto" enum:"auto,always,never" help:"Console color (auto, always, never). A nonempty NO_COLOR disables color."`
 
+	Tray       struct{}   `cmd:"" help:"Control Home Assistant fans and lights from the Linux tray."`
 	Example    exampleCmd `cmd:"" help:"Demonstrate the configured log levels."`
 	Completion struct {
 		Shell string `arg:"" enum:"bash,zsh,fish" help:"Shell (bash, zsh or fish)."`
@@ -79,6 +80,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, exit func
 			return fail(1, err)
 		}
 		return 0
+	case "tray":
+		// No command-specific flags.
 	case "example":
 		if opts.Example.Delay < 0 {
 			return fail(2, fmt.Errorf("--delay must be non-negative"))
@@ -129,4 +132,11 @@ func completion(out io.Writer, root *kong.Node, shell string) error {
 	generator.Completion(root, appName)
 	_, err := out.Write(generator.Out())
 	return err
+}
+
+func (opts cli) dispatch(ctx context.Context, command string, log zerolog.Logger) error {
+	if command == "tray" {
+		return runTray(ctx)
+	}
+	return opts.Example.execute(ctx, log)
 }

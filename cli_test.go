@@ -16,7 +16,7 @@ func TestCompletion(t *testing.T) {
 			if code != 0 || diag.Len() != 0 || !strings.HasPrefix(out.String(), "#") {
 				t.Fatalf("status %d: %s %s", code, diag.String(), out.String())
 			}
-			for _, token := range []string{appName, "example", "delay", "log-format", "trace-exporter", "zipkin-url"} {
+			for _, token := range []string{appName, "tray", "example", "delay", "log-format", "trace-exporter", "zipkin-url"} {
 				if !strings.Contains(out.String(), token) {
 					t.Errorf("script missing %s", token)
 				}

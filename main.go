@@ -1,4 +1,4 @@
-// Package main provides the template CLI.
+// Package main provides the Hassio Dash CLI.
 package main
 
 import (
