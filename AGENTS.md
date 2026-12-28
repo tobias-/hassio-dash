@@ -1,5 +1,9 @@
 # Go CLI development
 
+## Dependencies
+
+- When adding a dependency, use the latest stable release unless there is a compelling reason to choose another version. Explain any exception in the pull request.
+
 ## Before pushing
 
 - Run `make tools` if needed and put the Go binary directory on PATH.
