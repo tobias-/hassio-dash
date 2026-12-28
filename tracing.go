@@ -42,7 +42,7 @@ func (opts cli) exporter(ctx context.Context, stderr io.Writer) (sdk.SpanExporte
 
 func (opts cli) execute(ctx context.Context, command string, log zerolog.Logger, stderr io.Writer) error {
 	if opts.TraceExporter == "none" {
-		return opts.Example.execute(ctx, log)
+		return opts.dispatch(ctx, command, log)
 	}
 	exporter, err := opts.exporter(ctx, stderr)
 	if err != nil {
@@ -61,7 +61,7 @@ func (opts cli) execute(ctx context.Context, command string, log zerolog.Logger,
 	ctx, span := provider.Tracer(appName).Start(ctx, command, trace.WithNewRoot(), trace.WithAttributes(attribute.String("cli.command", command)))
 	sc := span.SpanContext()
 	log = log.With().Str("trace_id", sc.TraceID().String()).Str("span_id", sc.SpanID().String()).Logger()
-	err = opts.Example.execute(ctx, log)
+	err = opts.dispatch(ctx, command, log)
 	if err != nil {
 		reason := "command failed"
 		if errors.Is(err, context.Canceled) {
