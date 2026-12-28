@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	fyne.io/systray v1.12.2
 	github.com/alecthomas/kong v1.17.0
-	github.com/godbus/dbus/v5 v5.1.0
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/mattn/go-isatty v0.0.24
 	github.com/miekg/king v1.0.18
 	github.com/rs/zerolog v1.35.1
