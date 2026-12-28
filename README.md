@@ -1,5 +1,7 @@
 # hassio-dash
 
+The entry point and integration tests live in `cmd/hassio-dash/`. Run `go run ./cmd/hassio-dash --help` from the repository root.
+
 Build the CLI with `make build`. Run `make tools` once with the Go binary directory on your PATH, then use `make check` for the same checks as CI.
 
 ## Home Assistant tray
@@ -31,18 +33,28 @@ Logs go to stderr by default. Repeat `-v` or `-q` to change verbosity. Choose `-
 
 ## Tracing
 
-Tracing defaults to `none`. Choose one exporter with `--trace-exporter` or `OTEL_TRACES_EXPORTER`. The explicit flag takes precedence. Help, version and completion do not start a tracer.
+Tracing defaults to `none`. Setting an endpoint alone does not enable export. Choose one exporter with `--trace-exporter` or `OTEL_TRACES_EXPORTER`. The explicit flag takes precedence. Help, version and completion do not start a tracer.
 
 ```sh
 bin/hassio-dash --trace-exporter=console example
-bin/hassio-dash --zipkin example
-bin/hassio-dash --trace-exporter=zipkin --zipkin-url=http://localhost:9411/v1/traces example
+bin/hassio-dash --trace-exporter=otlp example
+bin/hassio-dash --trace-exporter=otlp --otlp-url=http://localhost:4318/v1/traces example
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 bin/hassio-dash --trace-exporter=otlp example
 ```
 
 - **Console** writes spans to stderr with IDs, duration, status and attributes. Command output stays on stdout.
-- **Zipkin** requires OTLP ingestion enabled on the server. `--zipkin` is shorthand for `--trace-exporter=zipkin` and sends OTLP/HTTP protobuf to `http://localhost:9411/v1/traces`. Set `--zipkin-url` or `ZIPKIN_OTLP_ENDPOINT` to override it. A bare host URL uses `/v1/traces`. This shortcut ignores generic OTLP headers. For authenticated endpoints use the OTLP option below.
-- **OTLP** uses HTTP/protobuf. Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` for a full URL including the trace path. Use the standard OTLP headers environment variables for authentication.
+- **OTLP** uses HTTP/protobuf. With an empty or omitted `--otlp-url`, the exporter selects its own endpoint.
+
+OTLP endpoint precedence, highest first
+
+1. `--otlp-url` accepts a full trace URL or adds `/v1/traces` to a bare origin.
+2. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` specifies the full trace URL.
+3. `OTEL_EXPORTER_OTLP_ENDPOINT` specifies a base URL. The SDK appends `/v1/traces`.
+4. Without either environment variable, the Go OTLP/HTTP exporter uses its own default (currently `https://localhost:4318/v1/traces`).
+
+Zipkin mode (`--zipkin` or `--trace-exporter=zipkin`) sends OTLP/HTTP protobuf. Enable OTLP ingestion on the Zipkin server. The default destination is `http://localhost:9411/v1/traces`. Override it with `--otlp-url`. Zipkin mode ignores generic OTLP endpoints.
+
+Replace `--zipkin-url` with `--otlp-url`. To configure the destination through the environment, use the OTLP exporter and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` instead of `ZIPKIN_OTLP_ENDPOINT`. Only environment-configured destinations inherit OTLP authentication headers.
 
 Set `OTEL_SERVICE_NAME` to override the service name. The command span records the command name without arguments. Zerolog includes `trace_id` and `span_id` while tracing is active. Shutdown allows up to three seconds for pending spans, including after cancellation. A delivery failure emits a warning and preserves the command exit code.
 
@@ -56,11 +68,11 @@ Run the command for your shell after adding the build directory to PATH. For Zsh
 | Zsh | `source <(hassio-dash completion zsh)` |
 | Fish | `hassio-dash completion fish \| source` |
 
-King generates scripts from the Kong command model in `cli.go`. When adapting this template, update the module path, internal imports and appName together.
+King generates scripts from the Kong command model in `cmd/hassio-dash/cli.go`.
 
 ## Releases
 
-Run `make build` and `bin/hassio-dash --version` to see the development version and seven-character Git revision. A plain `go build` uses the fallback values `dev` and `unknown`.
+Run `make build` and `bin/hassio-dash --version` to see the development version and seven-character Git revision. A plain `go build ./cmd/hassio-dash` uses the fallback values `dev` and `unknown`.
 
 To rehearse a release locally on Linux, run `make release VERSION=v1.2.3`. This replaces `dist/` with six archives and a SHA256SUMS file. It requires Bash, Go, Git, tar, zip, unzip and sha256sum. No tag or release is created locally.
 
